@@ -1,6 +1,7 @@
 const testWrapper = document.querySelector(".test-wrapper");
 const testArea = document.querySelector("#test-area");
-const originText = document.querySelector("#origin-text p").textContent;
+const originParagraph = document.querySelector("#origin-text p");
+
 const resetButton = document.querySelector("#reset");
 const theTimer = document.querySelector(".timer");
 
@@ -9,14 +10,25 @@ const errorDisplay = document.querySelector("#error-count");
 const topScoresList = document.querySelector("#top-scores");
 const noScores = document.querySelector("#no-scores");
 
-const paragrpahs = [];
+const paragraphs = [
+    "Short daily walks can boost focus and lower stress during a busy workday.",
+    "Stepping away from a screen for just ten minutes gives your brain a mental reset, making it easier to return to tough tasks with fresh eyes.",
+    "For example, many office workers take a quick loop around the block after lunch instead of scrolling on their phones.",
+    "A walk around the neighborhood can break up a long afternoon. Try noticing what has changed since yesterday.",
+    "You can make a short walk part of your lunch break. Pick a route that gives you enough time to get back without rushing."
+];
 
+let originText = originParagraph.textContent;
 let timerId = null;
 let startTime = 0;
 let finished = false;
 let errorCount = 0;
 let previousText = "";
-const topScores = [];
+
+const scoresKey = "typing-test-scores";
+const topScores = loadScores();
+
+showScores();
 
 // Add leading zero to numbers 9 or below (purely for aesthetics):
 function leadingZero(number){
@@ -44,6 +56,14 @@ function runTimer(){
 
     //Pad each value with a leading zero when needed, then update the display
     theTimer.textContent = `${leadingZero(minutes)}:${leadingZero(seconds)}:${leadingZero(hundreths)}`;
+
+    const totalSeconds = elapsed /1000;
+    const standardWords = testArea.value.length / 5;
+    const wpm = totalSeconds > 0 ? standardWords / (totalSeconds / 60) : 0 ;
+
+    wpmDisplay.textContent = Math.round(wpm);
+    return wpm; 
+
 }
 
 function updateErrors(){
@@ -64,7 +84,7 @@ function updateErrors(){
         oldEnd > start && newEnd > start && previousText[oldEnd - 1] === typedText[newEnd - 1]
     ){
         oldEnd--;
-        newEnd;
+        newEnd--;
     }
     //count mistakes 
     for(let index = start; index < newEnd; index++){
@@ -77,26 +97,50 @@ function updateErrors(){
     previousText = typedText;  
 }
 
-function recordScore(elapsedMs){
-    const minutes = elapsedMs / 60000;
-    const standardWords = originText.length / 5;
-    const wpm = Math.round(standardWords / minutes);
+function loadScores() {
+    try {
+        const savedScores = JSON.parse(localStorage.getItem(scoresKey) ?? "[]");
 
-    wpmDisplay.textContent = wpm;
+        if (Array.isArray(savedScores)) {
+            return savedScores
+                .filter(score => Number.isFinite(score) && score > 0)
+                .sort((a, b) => b - a)
+                .slice(0, 3);
+        }
+    } catch {
+        // Use an empty leaderboard if saved scores cannot be read.
+    }
 
-    topScores/PushManager(wpm);
-    topScores.sort((a, b) => b - a);
-    topScores.splice(3);
+    return [];
+}
 
+function showScores() {
     topScoresList.replaceChildren();
+    noScores.hidden = topScores.length > 0;
 
     for (const score of topScores) {
         const item = document.createElement("li");
-        item.textContent = `${score} WPM`;
+        item.textContent = `${Math.round(score)} WPM`;
         topScoresList.append(item);
     }
+}
 
-    noScores.hidden = true;
+function recordScore(wpm) {
+    if (!Number.isFinite(wpm) || wpm <= 0) {
+        return;
+    }
+
+    topScores.push(wpm);
+    topScores.sort((a, b) => b - a);
+    topScores.splice(3);
+
+    try {
+        localStorage.setItem(scoresKey, JSON.stringify(topScores));
+    } catch {
+        // The scores still appear for this visit if storage is unavailable.
+    }
+
+    showScores();
 }
 
 // Match the text entered with the provided text on the page:
@@ -108,12 +152,12 @@ function checkText(){
         clearInterval(timerId);
         timerId = null;
         //Update the display one last time with the final time
-        runTimer(); 
+        const finalWpm = runTimer();
         //Mark the test as finished and lock the text box until reset
         finished = true;
         testArea.readOnly = true;
         testWrapper.style.borderColor = "green";
-        recordScore(Math.max(1, performance.now() - startTime));
+        recordScore(finalWpm);
     }else if(originText.startsWith(typedText)){
         //show blue if everything typed so far matches the start of the sample
         testWrapper.style.borderColor = "blue";
@@ -135,18 +179,26 @@ function startTimer(){
 }
 
 // Reset everything:
-function resetTest(){
-    //Stop the timer and clear the saved interval Id and start time
+function resetTest() {
     clearInterval(timerId);
     timerId = null;
     startTime = 0;
     finished = false;
-    //clear the test box and let the user type again
+    errorCount = 0;
+    previousText = "";
+
     testArea.value = "";
     testArea.readOnly = false;
-    //restore the starting border color and timer display
     testWrapper.style.borderColor = "blue";
-    theTimer.innerHTML = "00:00:00";
+    theTimer.textContent = "00:00:00";
+    wpmDisplay.textContent = "0";
+    errorDisplay.textContent = "0";
+
+    // Choose a random prompt from the ones that are currently offscreen
+    const choices = paragraphs.filter(paragraph => paragraph !== originText);
+    const randomIndex = Math.floor(Math.random() * choices.length);
+    originText = choices[randomIndex];
+    originParagraph.textContent = originText;
 }
 
 // Event listeners for keyboard input and the reset button:
