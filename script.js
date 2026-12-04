@@ -2,11 +2,21 @@ const testWrapper = document.querySelector(".test-wrapper");
 const testArea = document.querySelector("#test-area");
 const originText = document.querySelector("#origin-text p").textContent;
 const resetButton = document.querySelector("#reset");
-const theTimer = document.querySelector(".timer");9
+const theTimer = document.querySelector(".timer");
+
+const wpmDisplay = document.querySelector("#wpm");
+const errorDisplay = document.querySelector("#error-count");
+const topScoresList = document.querySelector("#top-scores");
+const noScores = document.querySelector("#no-scores");
+
+const paragrpahs = [];
 
 let timerId = null;
 let startTime = 0;
 let finished = false;
+let errorCount = 0;
+let previousText = "";
+const topScores = [];
 
 // Add leading zero to numbers 9 or below (purely for aesthetics):
 function leadingZero(number){
@@ -36,6 +46,59 @@ function runTimer(){
     theTimer.textContent = `${leadingZero(minutes)}:${leadingZero(seconds)}:${leadingZero(hundreths)}`;
 }
 
+function updateErrors(){
+    const typedText = testArea.value;
+
+    //Find the first character that changed
+    let start = 0;
+    while(
+        start < previousText.length && start < typedText.length && previousText[start] === typedText[start]
+    ) {
+        start++;
+    }
+    //
+    let oldEnd = previousText.length;
+    let newEnd = typedText.length;
+
+    while(
+        oldEnd > start && newEnd > start && previousText[oldEnd - 1] === typedText[newEnd - 1]
+    ){
+        oldEnd--;
+        newEnd;
+    }
+    //count mistakes 
+    for(let index = start; index < newEnd; index++){
+        if(typedText[index] !== originText[index]) {
+            errorCount++;
+        }
+    }
+    
+    errorDisplay.textContent = errorCount;
+    previousText = typedText;  
+}
+
+function recordScore(elapsedMs){
+    const minutes = elapsedMs / 60000;
+    const standardWords = originText.length / 5;
+    const wpm = Math.round(standardWords / minutes);
+
+    wpmDisplay.textContent = wpm;
+
+    topScores/PushManager(wpm);
+    topScores.sort((a, b) => b - a);
+    topScores.splice(3);
+
+    topScoresList.replaceChildren();
+
+    for (const score of topScores) {
+        const item = document.createElement("li");
+        item.textContent = `${score} WPM`;
+        topScoresList.append(item);
+    }
+
+    noScores.hidden = true;
+}
+
 // Match the text entered with the provided text on the page:
 function checkText(){
     const typedText = testArea.value;
@@ -50,6 +113,7 @@ function checkText(){
         finished = true;
         testArea.readOnly = true;
         testWrapper.style.borderColor = "green";
+        recordScore(Math.max(1, performance.now() - startTime));
     }else if(originText.startsWith(typedText)){
         //show blue if everything typed so far matches the start of the sample
         testWrapper.style.borderColor = "blue";
@@ -79,7 +143,7 @@ function resetTest(){
     finished = false;
     //clear the test box and let the user type again
     testArea.value = "";
-    testArea.readOnly = false;f
+    testArea.readOnly = false;
     //restore the starting border color and timer display
     testWrapper.style.borderColor = "blue";
     theTimer.innerHTML = "00:00:00";
@@ -88,6 +152,7 @@ function resetTest(){
 // Event listeners for keyboard input and the reset button:
 testArea.addEventListener("input", function(){
     startTimer();
+    updateErrors();
     checkText();
 });
 

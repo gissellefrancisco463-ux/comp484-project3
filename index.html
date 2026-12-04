@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Timed Typing Test App</title>
-    <script src="script.js" async></script>
+    <script src="script.js" defer></script>
     <link rel="stylesheet" href="//fonts.googleapis.com/css?family=Source+Sans+Pro:400,400i,700,700i,900,900i" type="text/css" media="all">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -34,7 +34,17 @@
 
                 <button id="reset">Start over</button>
             </div><!-- .meta -->
+
         </section><!-- .test-area -->
+        <section aria-label="Typing performance">
+            <p>Words per minute: <span id="wpm">0</span></p>
+            <p>Errors: <span id="error-count">0</span> </p>
+
+            <h2>Top Three Fastest Scores</h2>
+            <ol id="top-scores"></ol>
+            <p id="no-scores">Complete a typing test to save your first score. </p>
+
+        </section>
     </main>
 
 </body>
