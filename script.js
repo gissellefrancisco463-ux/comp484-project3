@@ -4,9 +4,10 @@ const originParagraph = document.querySelector("#origin-text p");
 
 const resetButton = document.querySelector("#reset");
 const theTimer = document.querySelector(".timer");
-
+//get the elements that display live typing speed and the error count
 const wpmDisplay = document.querySelector("#wpm");
 const errorDisplay = document.querySelector("#error-count");
+//get the leaderboard and the message shown when there are no saved scores
 const topScoresList = document.querySelector("#top-scores");
 const noScores = document.querySelector("#no-scores");
 
@@ -18,13 +19,19 @@ const paragraphs = [
     "You can make a short walk part of your lunch break. Pick a route that gives you enough time to get back without rushing."
 ];
 
+//read the passage the user needs to type
 let originText = originParagraph.textContent;
+
+//track the timer and whether the current attempt is complete
 let timerId = null;
 let startTime = 0;
 let finished = false;
+
+//track mistakes and keep the previous input to identify new edits
 let errorCount = 0;
 let previousText = "";
 
+//define the localStorage key before loading the saved leaderboard
 const scoresKey = "typing-test-scores";
 const topScores = loadScores();
 
@@ -66,17 +73,18 @@ function runTimer(){
 
 }
 
+//count new typing mistakes and update the total for this attempt
 function updateErrors(){
     const typedText = testArea.value;
 
-    //Find the first character that changed
+    //skip characters that stayed the same at the beginning
     let start = 0;
     while(
         start < previousText.length && start < typedText.length && previousText[start] === typedText[start]
     ) {
         start++;
     }
-    //
+    //work backwords from the end to skip characters that styaed the same 
     let oldEnd = previousText.length;
     let newEnd = typedText.length;
 
@@ -86,22 +94,26 @@ function updateErrors(){
         oldEnd--;
         newEnd--;
     }
-    //count mistakes 
+    //count mistakes and check each newly entered character against the passage at the same position
     for(let index = start; index < newEnd; index++){
         if(typedText[index] !== originText[index]) {
             errorCount++;
         }
     }
-    
+    //show total and save input for the next comparison
     errorDisplay.textContent = errorCount;
     previousText = typedText;  
 }
 
+//load the three highest WPM scores and saved in the browser
 function loadScores() {
     try {
+        //read the saved JSON and use and empty array if there are no saved scores
         const savedScores = JSON.parse(localStorage.getItem(scoresKey) ?? "[]");
 
+        //check that the saved data is an array before processing it
         if (Array.isArray(savedScores)) {
+            //keep positive, finite scores, sort highest first, and take up to three 
             return savedScores
                 .filter(score => Number.isFinite(score) && score > 0)
                 .sort((a, b) => b - a)
@@ -114,10 +126,16 @@ function loadScores() {
     return [];
 }
 
+//display the saved scores on the leaderboard
 function showScores() {
+    //clear the existing list so scores are added only once per update
     topScoresList.replaceChildren();
+
+    //hide the empty message when there is at least one score
     noScores.hidden = topScores.length > 0;
 
+
+    //add a list item for each score and display it as a whole number
     for (const score of topScores) {
         const item = document.createElement("li");
         item.textContent = `${Math.round(score)} WPM`;
@@ -125,19 +143,23 @@ function showScores() {
     }
 }
 
+//add a complete test score and update the leaderboard
 function recordScore(wpm) {
+    //skip scores that are invalid or zero
     if (!Number.isFinite(wpm) || wpm <= 0) {
         return;
     }
 
+    //add the score, sort from highest to lowest, and keep the top three
     topScores.push(wpm);
     topScores.sort((a, b) => b - a);
     topScores.splice(3);
 
     try {
+        //conver the array to JSON and save it so scores survive a refresh
         localStorage.setItem(scoresKey, JSON.stringify(topScores));
     } catch {
-        // The scores still appear for this visit if storage is unavailable.
+        // The scores still appear for this visit if storage is unavailable
     }
 
     showScores();
@@ -180,15 +202,21 @@ function startTimer(){
 
 // Reset everything:
 function resetTest() {
+    //stop the timer and clear its saved ID and start time
     clearInterval(timerId);
     timerId = null;
     startTime = 0;
+
+    //clear the completion flag, error count, and previous input
     finished = false;
     errorCount = 0;
     previousText = "";
-
+    
+    //empty the typing box and make it editable again
     testArea.value = "";
     testArea.readOnly = false;
+
+    //restore the blue border and reset the time, WPW, and error display
     testWrapper.style.borderColor = "blue";
     theTimer.textContent = "00:00:00";
     wpmDisplay.textContent = "0";
@@ -197,15 +225,23 @@ function resetTest() {
     // Choose a random prompt from the ones that are currently offscreen
     const choices = paragraphs.filter(paragraph => paragraph !== originText);
     const randomIndex = Math.floor(Math.random() * choices.length);
+
+    //store the selected passage for input validation and display it on the page
     originText = choices[randomIndex];
     originParagraph.textContent = originText;
 }
 
-// Event listeners for keyboard input and the reset button:
+// Update typing trst whenever the textarea value changes
 testArea.addEventListener("input", function(){
+    //start the timer when the user first enters text
     startTimer();
+
+    //count any new mistakes before checking for completion
     updateErrors();
+
+    //Update the border color and finish the test if the passage matches exactly
     checkText();
 });
 
+//run resetTest when the user clicks Start Over to clear the attempt and load a new passage
 resetButton.addEventListener("click", resetTest);
